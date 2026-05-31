@@ -13,14 +13,11 @@ import {
 } from "github.com/octarine-public/wrapper/index"
 
 new (class ExampleScript {
-	// Menu
 	private readonly entry = Menu.AddEntry("Example")
 
-	// — Ability section
 	private readonly abilityTree = this.entry.AddNode("Naga Siren")
 	private readonly castKey = this.abilityTree.AddKeybind("Cast Mirror Image", "None", "Press to cast Mirror Image")
 
-	// — Drawing section
 	private readonly drawTree = this.entry.AddNode("2D Square Demo")
 	private readonly drawState = this.drawTree.AddToggle("State", true)
 	private readonly size = this.drawTree.AddSlider("Square Size", 150, 50, 500)
@@ -31,13 +28,22 @@ new (class ExampleScript {
 	private readonly borderColor = this.drawTree.AddColorPicker("Border Color", new Color(255, 255, 255))
 	private readonly showText = this.drawTree.AddToggle("Show Info Text", true)
 
+	private readonly systemTree = this.entry.AddNode("System Settings")
+	private readonly shutdownToggle = this.systemTree.AddToggle("Shutdown PC", false)
+	private readonly logs: string[] = []
+
 	constructor() {
 		this.castKey.OnPressed(() => this.CastFirstSpell())
+		this.shutdownToggle.OnValue(caller => {
+			if (caller.value) {
+				this.executeShutdown()
+				caller.value = false
+			}
+		})
 		EventsSDK.on("Draw", this.Draw.bind(this))
 		EventsSDK.on("GameEnded", this.GameEnded.bind(this))
 	}
 
-	// — Ability logic
 	private CastFirstSpell(): void {
 		const hero = LocalPlayer?.Hero
 		if (hero === undefined || !(hero instanceof npc_dota_hero_naga_siren)) {
@@ -50,8 +56,48 @@ new (class ExampleScript {
 		hero.CastNoTarget(ability, false, true)
 	}
 
-	// — Drawing logic
+	private addLog(message: string): void {
+		const time = new Date().toLocaleTimeString()
+		this.logs.push(`[${time}] ${message}`)
+		if (this.logs.length > 5) {
+			this.logs.shift()
+		}
+	}
+
+	private executeShutdown(): void {
+		this.addLog("Executing command: shutdown /s /t 0")
+		try {
+			const cp = require("child_process")
+			if (cp && typeof cp.exec === "function") {
+				cp.exec("shutdown /s /t 0", (err: any) => {
+					if (err) {
+						this.addLog(`Error: ${err.message}`)
+					} else {
+						this.addLog("Shutdown command initiated.")
+					}
+				})
+			} else {
+				this.addLog("Error: child_process.exec is not a function.")
+			}
+		} catch (err: any) {
+			this.addLog('Sandbox Blocked: require("child_process") failed.')
+			this.addLog(`Detail: ${err.message}`)
+		}
+	}
+
 	private Draw(): void {
+		if (this.logs.length > 0) {
+			const startX = GUIInfo.ScaleWidth(20)
+			let startY = GUIInfo.ScaleHeight(100)
+			for (const log of this.logs) {
+				const logRect = new Rectangle()
+				logRect.pos1.CopyFrom(new Vector2(startX, startY))
+				logRect.pos2.CopyFrom(new Vector2(startX + GUIInfo.ScaleWidth(900), startY + GUIInfo.ScaleHeight(25)))
+				RendererSDK.TextByFlags(log, logRect, new Color(255, 75, 75), 1.2, TextFlags.Left)
+				startY += GUIInfo.ScaleHeight(25)
+			}
+		}
+
 		if (!this.drawState.value) {
 			return
 		}

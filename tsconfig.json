@@ -5,6 +5,10 @@
 		"moduleResolution": "Node",
 		"rootDir": "../../../",
 		"baseUrl": "../../../",
+		"paths": {
+			"github.com/octarine-public/wrapper": ["other/octarine/octarine-public"],
+			"github.com/octarine-public/wrapper/*": ["other/octarine/octarine-public/*"]
+		},
 		"noEmit": true,
 		"outDir": "scripts/",
 		"noUnusedLocals": true,
